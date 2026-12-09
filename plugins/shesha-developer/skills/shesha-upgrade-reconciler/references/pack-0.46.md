@@ -99,6 +99,21 @@ would be dropped by a core fix to `.sha-data-cell .ant-form-item` margins and th
 make a row-geometry theme setting unnecessary. Priority wording used when describing findings for the framework team: P1 prevents an important feature from functioning, P2
 important UX enhancement, P3 developer experience, P4 nice-to-have polish.
 
+## Hazards with no rule yet
+
+Found in more than one form during a full 0.46 upgrade, fixed by hand or by a project-only rule
+(`.shesha-reconcile/rules/`). Candidates for this pack; until then, write a project rule or use
+`fleet-transformer`.
+
+| Hazard | Fleet fix | Scale seen |
+|---|---|---|
+| H59 container with no `display` renders as a block | `display: 'flex'` in each device block of horizontal / flex-configured containers; vertical containers with flex settings are review-only | dozens of forms |
+| H57 button-group items ignore group permissions | copy the group's `permissions` to items with none | a handful of forms; a permission leak, so run it everywhere |
+| card body padding 24 on every device block (wider cards than the reference) | reset the card body padding to the reference value | about 8 forms |
+| H55 `callback(true)` validators | rewrite to the returned promise | 30 fields in 13 forms |
+| H54 double-brace mustache in URLs | `{{` → `{{{` in endpoint and query-parameter expressions only | 8 forms |
+| H62 login form settings read | anonymous `Settings/GetValue` in `onBeforeDataLoad` | one form, every app with a custom login |
+
 ## Withdrawn approaches
 
 Do not repeat these. The lessons are generic.
