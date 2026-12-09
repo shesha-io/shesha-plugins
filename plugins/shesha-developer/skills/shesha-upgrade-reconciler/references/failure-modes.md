@@ -49,6 +49,11 @@ Every item below cost real time in a past reconciliation. Guard against all of t
   form's data, list endpoints with query text, hidden data holders. Run `detect` on every merged form.
 - **Unscoped export.** An all-forms package silently reverts every form it carries that someone else changed after your last read. Export a subset, named later than every package
   on the target branch.
+- **Building a fix package from the local database.** Forms in a developer's database may be older or newer than the branch's embedded packages. Start from the branch's
+  embedded package versions, apply the fix, and prove the package by importing it on a fresh restore of a pre-upgrade database. A form missing from an earlier package
+  silently loses the fixes made to it there: check every fixed form is in some package.
+- **Designer saves change the markup format.** Saving a form in the 0.46 designer upgrades its stored markup (device blocks, `version`). A diff of an exported form against
+  its package shows that as noise; compare components, not bytes.
 - **Local-only config in a commit.** The developer's `appsettings.json` and credentials file never get staged; keep the local value on every merge conflict.
 
 ## People and caches

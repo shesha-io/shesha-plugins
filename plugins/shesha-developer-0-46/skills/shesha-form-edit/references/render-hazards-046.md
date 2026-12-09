@@ -66,6 +66,17 @@ Quick index
 | H51 | Which id expression resolves inside a nested sub-form's `permanentFilter` | proven |
 | H52 | Hidden data-holder fields are not mounted; a list row sees only what is mounted directly under it | proven |
 | H53 | A datalist makes two requests; the first load after a push can look right and later loads wrong | proven (symptom), source (cause inferred) |
+| H54 | `{{...}}` HTML-escapes the value: `/` arrives as `&#x2F;` in a URL or query parameter | proven |
+| H55 | A custom validator that calls `callback(true)` marks a valid field as an error | proven |
+| H56 | An autocomplete that stores the whole item fails the save's string validation | proven |
+| H57 | Button-group items ignore the group's permissions | proven |
+| H58 | Button-group items ignore the custom style script | proven |
+| H59 | A container with no `display` renders as a block | proven |
+| H60 | A wizard jumps back to `defaultActiveStep` when its steps re-evaluate | proven |
+| H61 | A table grouped by an entity reference shows "[object Object]" group titles | proven |
+| H62 | An app copy of the login form is blank for anonymous users (settings read needs `GetConfigurations`) | proven |
+| H63 | An image without `objectFit` shrinks inside its box (login logo at about 13px) | proven (symptom) |
+| H64 | Entity dynamic items named by `entityTypeShortAlias` load nothing, and the empty group hides itself | proven |
 
 ---
 
@@ -455,6 +466,83 @@ Apply it to the root `style` and to any `desktop`/`tablet`/`mobile` block that h
 * **Cause:** a datalist makes TWO requests: the first with `properties=id` (plus the sort field), the second with the full projection (the task lists do the same). In some states the second response never reached the rows, and an `htmlRender` paints once. No Shesha-internal explanation was found (the bundles are minified, only `.d.ts` ships): the cause is inferred.
 * **Detect:** a list that is complete after a push and incomplete on later fresh loads. Capture ALL requests without de-duplicating by path and load at least three times in fresh browser contexts: `shrec.py audit-requests <page> --loads 3` flags `LOAD DIFFERS`. **[proven]** misleading signal: twice the very first load after a push showed complete rows and every later fresh load did not.
 * **Fix:** do not accept a result from the first load after a push. Prefer the Url-with-no-`properties` shape (H50), which avoids the question.
+
+## H54 `{{...}}` HTML-escapes the value
+
+* **Symptom:** a lookup or request built from a value that contains `/` (a git branch such as `feature/x`, a path) returns nothing or the wrong record; the request shows `feature&#x2F;x`.
+* **Cause:** the double-brace mustache HTML-escapes its value. It went unnoticed while the values had no reserved characters.
+* **Detect:** a double-brace expression inside a URL, endpoint, query parameter or filter value whose data can hold `/`, `&`, `<`, `>`, `"` or `'`. Confirm on the wire. **[proven]** on 8 forms.
+* **Fix:** use the triple brace `{{{data.x}}}` where the value goes into a URL or query string. Keep the double brace where the value is rendered as HTML.
+
+## H55 A custom validator that calls `callback(true)` marks a valid field as an error
+
+* **Symptom:** a field with a valid value shows a red border and no message, and the form will not submit.
+* **Cause:** antd 6 treats any argument passed to the validator `callback` as an error, including `true`.
+* **Detect:** a validator script that calls `callback(true)` (or `callback(<anything>)`) for the valid case. **[proven]** on 30 fields in 13 forms.
+* **Fix:** report through the promise the validator returns: resolve for a valid value, reject with the message for an invalid one. Do not call `callback`.
+
+## H56 An autocomplete that stores the whole item fails the save's string validation
+
+* **Symptom:** save fails with `<Property> is not a valid string`.
+* **Cause:** the autocomplete is bound to a string property but stores the whole lookup item; 0.46 validates the property type on save.
+* **Detect:** an `autocomplete` that stores an object (the entity reference or a custom item) bound to a `string` property of the model. **[proven]**.
+* **Fix:** store the value, and make scripts read the value directly rather than `._displayName`.
+
+## H57 Button-group items ignore the group's permissions
+
+* **Symptom:** a user without the permission sees the group's buttons.
+* **Cause:** 0.46 reads permissions from each item only (`permissions` / `visiblePermissions` on the item). Permissions set on the `buttonGroup` no longer reach its items.
+* **Detect:** a `buttonGroup` with non-empty `permissions` whose items have none. **[proven]**.
+* **Fix:** copy the group's permissions to every item that has none of its own, and keep the group's.
+
+## H58 Button-group items ignore the custom style script
+
+* **Symptom:** a red Delete button in a button group renders as a plain primary (blue) button.
+* **Cause:** 0.46 styles a button-group item from its Appearance settings only; the item's `style` code is not applied.
+* **Detect:** a `buttonGroup` item with a `style` script that sets colour, background or border. **[proven]**.
+* **Fix:** move the styling into the item's Appearance (for example a default button with a `#ff4d4f` background and border and white text), then remove the script.
+
+## H59 A container with no `display` renders as a block
+
+* **Symptom:** a horizontal toolbar stacks vertically, or a button that should sit on the right sits on the left; `alignItems` and `justifyContent` have no effect.
+* **Cause:** 0.46 renders a container with no `display` as a block and ignores its flex settings.
+* **Detect:** a `container` whose `direction` is `horizontal`, or that carries `alignItems` / `justifyContent` / `flexDirection`, with no `display` in a device block (`desktop` / `tablet` / `mobile`). **[proven]** on dozens of forms in one app.
+* **Fix:** set `display: 'flex'` in every device block that lacks it. Leave vertical containers without flex settings alone, and review vertical ones that carry flex settings by hand. Sizing of the flex items is H48.
+
+## H60 A wizard jumps back to `defaultActiveStep` when its steps re-evaluate
+
+* **Symptom:** selecting a value on a later step sends the user back to step 1.
+* **Cause:** the 0.46 wizard treats its whole steps tree as its model and resets to `defaultActiveStep` whenever that model changes, which a selection that affects a step does.
+* **Detect:** a `wizard` with steps whose visibility or content depends on form data. Reproduce by selecting a value on step 2 or later. **[proven]**; reported to the framework team.
+* **Fix (workaround):** each step records itself in global state when it renders, `defaultActiveStep` returns the recorded step, and the form clears the record on load so a new visit starts at step 1. Retire it once a release keeps the current step.
+
+## H61 A table grouped by an entity reference shows "[object Object]"
+
+* **Symptom:** a grouped table's group titles read `[object Object]`.
+* **Cause:** 0.46 misses the metadata for an entity-reference grouping column, so the title gets the raw object.
+* **Detect:** a table context `grouping` on a property whose type is an entity reference. **[proven]**.
+* **Fix:** group by the reference's display property (`group.name`), and add a hidden column for that property so it is fetched.
+
+## H62 An app copy of the login form is blank for anonymous users
+
+* **Symptom:** the login page is blank or misses its settings-driven parts; the console shows a 401 from `Settings/GetConfigurations`.
+* **Cause:** 0.46 re-imports the framework `Shesha/login`, so customisations made to it are lost and the app must ship its own copy. A settings read in the copy's `onBeforeDataLoad` goes through a proxy that calls `Settings/GetConfigurations`, which needs a signed-in user.
+* **Detect:** a login form (or any form shown to anonymous users) whose scripts read settings through the settings proxy. **[proven]**.
+* **Fix:** read each value with the anonymous `Settings/GetValue` (`module`, `name`), with a fallback so the form still loads when the setting is missing. Expose the app's login and header forms in Configuration Studio and make the app module the root module, or the framework's forms are used.
+
+## H63 An image without `objectFit` shrinks inside its box
+
+* **Symptom:** a logo renders at a fraction of its size (a wordmark at about 13px high).
+* **Cause:** not traced in source; setting `objectFit` restores the 0.43 rendering.
+* **Detect:** an `image` with fixed `dimensions` and no `objectFit`. **[proven]** (symptom and fix).
+* **Fix:** set `objectFit` (`cover` or `contain`, matching the reference site).
+
+## H64 Entity dynamic items named by `entityTypeShortAlias` load nothing
+
+* **Symptom:** a menu or dropdown group built from entity records (the header's profile dropdown is the usual one) is missing; no error, no request for the entity.
+* **Cause:** the 0.46 entity dynamic-item provider reads only `settings.entityType` as `{ name, module }`. Items saved on 0.43/0.44 carry `entityTypeShortAlias` (a string), so the provider loads nothing and a group with no items hides itself.
+* **Detect:** a dynamic item (button-group or dropdown item with an entity provider) whose settings have `entityTypeShortAlias` and no `entityType` object. **[proven]** on a header form.
+* **Fix:** set `entityType: { name: '<ClassName>', module: '<Module>' }` on each item. The class name must also be current (H32).
 
 ---
 
