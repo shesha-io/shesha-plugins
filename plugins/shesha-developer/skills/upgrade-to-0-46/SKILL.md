@@ -30,6 +30,7 @@ Work in this order. Each phase surfaces problems the previous one was hiding.
 | 3 | Frontend stack + Configuration Studio | [references/frontend-stack.md](references/frontend-stack.md) |
 | 4 | Start-up / migration failures | [references/migration-failures.md](references/migration-failures.md) |
 | 5 | Config packages — layout and data-context breaks | [references/config-packages.md](references/config-packages.md) |
+| 5a | Removed `map` component → `mapBoundary` (`scripts/migrate_map_component.mjs`) | [references/map-to-mapboundary.md](references/map-to-mapboundary.md) |
 
 ## Target versions
 
@@ -90,6 +91,7 @@ dotnet restore && python -c "import json;d=json.load(open('obj/project.assets.js
 - [ ] App starts twice cleanly on a **fresh restore** of a pre-upgrade database and serves an authenticated endpoint
 - [ ] Adminportal typechecks and `/configuration-studio` returns 200
 - [ ] Config packages swept for flattened containers and out-of-context `selectedRow`
+- [ ] `migrate_map_component.mjs` exits 0 over the database forms and the new package: no `map` left, every `mapBoundary` has the owner's Mapbox token
 - [ ] Any form fixed in a designer has been re-exported into a new package and committed
 - [ ] Every component `settings.ts` is tabbed (`addSearchableTabs`) and uses `addSettingsInput` / `addSettingsInputRow` (phase 3 §4)
 - [ ] Root module is the app module (`frwk.modules.is_root_module`), and every overridden framework form is exposed, not just packaged (phase 5 §4)
