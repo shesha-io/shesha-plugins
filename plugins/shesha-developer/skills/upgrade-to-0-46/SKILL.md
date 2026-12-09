@@ -65,6 +65,7 @@ dotnet restore && python -c "import json;d=json.load(open('obj/project.assets.js
 5. **Frontend last** — it is independent and rarely blocks the backend.
 6. **Then read the shipped config packages.** Flattened containers and out-of-context `selectedRow`
    pass every gate above. Phase 5.
+7. **Reconcile the forms** — once the backend starts cleanly against an upgraded database, run `shesha-upgrade-reconciler` to make the application's forms look and behave as they did before the upgrade.
 
 ## Do not trust these signals
 
