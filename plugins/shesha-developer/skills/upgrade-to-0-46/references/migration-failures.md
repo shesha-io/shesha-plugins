@@ -175,6 +175,7 @@ an app is likely to have. Number each repair just before or after the framework 
 
 | Symptom | Cause | Repair |
 |---|---|---|
+| `ALTER TABLE statement conflicted with the FOREIGN KEY constraint` adding `fk_user_registrations_usert_id` (`M20251023153999`) | registrations whose user was hard-deleted from `AbpUsers` | delete them in `M20251023153900`; the table is `frwk.user_registrations` or `dbo.Frwk_UserRegistration` depending on the database, so branch with dynamic SQL (`EXEC(N'...')`) |
 | `entity_config_id` cannot be NULL (`M20250912170999`) | orphaned `entity_properties` with no config revision | delete properties whose `entity_config_id` is NULL, just before it |
 | `String or binary data would be truncated` copying stored files (`M20251023114499`) | `file_type` is `nvarchar(50)`; the xlsx MIME type is 65 chars | store the extension (`.xlsx`/`.xlsm`) — in the data before the copy **and** in code that saves files |
 | Most notification templates missing after `M20260121101699` drops `Core_NotificationTemplates` | `M20250908141499` joined on the item's revision, copying only templates that were themselves items | back the table up just before the drop, restore templates onto the type's latest revision |
@@ -186,6 +187,37 @@ an app is likely to have. Number each repair just before or after the framework 
 Companion packages can ship migrations still written against the 0.43 tables (ServiceManagement
 2.5 betas, including the case-type conversion that `Invalid column name 'SM_OrderIndex'` reveals).
 Stand in for them with a superseding migration (§6a) and raise it with the package owner.
+
+## §6d. `Database health check failed` on a restored database
+
+0.46 runs `Shesha.NHibernate.DbHealth.DefaultDbHealthChecker` at start-up and refuses to start when
+any foreign key is disabled or untrusted (`NOCHECK`) or any trigger is disabled. Databases restored
+from a test or production copy often carry hundreds of them, together with the orphan rows they let
+in. Every migration succeeds; only the start fails. Check before the first start:
+
+```sql
+SELECT COUNT(*) FROM sys.foreign_keys WHERE is_disabled = 1 OR is_not_trusted = 1;
+SELECT COUNT(*) FROM sys.triggers WHERE is_disabled = 1;
+```
+
+The repair is an app migration with `TransactionBehavior.None` (it is large, and partial progress
+must survive a failure):
+
+1. Enable the disabled triggers.
+2. Delete orphan Hangfire state and job-parameter rows in batches first; pruned jobs leave millions.
+3. For each bad key, repair the orphans: set nullable audit columns (`CreatorUserId`,
+   `LastModifierUserId`, `DeleterUserId`, in PascalCase and snake_case) to NULL, and delete the rest.
+4. Re-enable every key `WITH CHECK CHECK CONSTRAINT`, and **throw** if any key is still bad, so the
+   migration is not recorded as done.
+
+Make it safe to retry:
+- Save each key's state before the first attempt in a state table, kept until a run succeeds. A
+  retry then still knows which keys were bad.
+- Run at least two passes. Deleting orphans can orphan other rows, which only the next pass finds.
+- Handle multi-column keys separately and list them in the output. The single-column repair cannot
+  handle them.
+
+Repeat the check on every database restored for testing; a fresh database never shows it.
 
 ## §7. Escalating upstream
 

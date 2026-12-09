@@ -78,6 +78,8 @@ dotnet restore && python -c "import json;d=json.load(open('obj/project.assets.js
 | `column_id` has no gaps | bacpac import renumbers, destroying the evidence |
 | A package ships the app's copy of a framework form | Without code-side exposure and the app as root module, it is an unrelated form (phase 5 §4) |
 | The API root works locally | `defaultEndpointAccess = 5` in a dev database masks the 401 deployed environments get |
+| Every migration succeeded | The DB health checker still refuses to start on disabled or untrusted foreign keys (phase 4 §6d) |
+| The Dockerfile was not touched by the upgrade | `sdk:8.0` / `aspnet:8.0` cannot build or run net10.0 (phase 2 §11) |
 
 ## Verification checklist
 
@@ -92,6 +94,13 @@ dotnet restore && python -c "import json;d=json.load(open('obj/project.assets.js
 - [ ] Every component `settings.ts` is tabbed (`addSearchableTabs`) and uses `addSettingsInput` / `addSettingsInputRow` (phase 3 §4)
 - [ ] Root module is the app module (`frwk.modules.is_root_module`), and every overridden framework form is exposed, not just packaged (phase 5 §4)
 - [ ] No duplicate `frwk.setting_values` per setting/app/user, and no configuration-only module soft-deleted (phase 4 §6c)
+- [ ] Every `SheshaModuleInfo` name is unique, with the old name's settings and editor forms moved (phase 2 §7)
+- [ ] No custom `*CrudAppService` collides with a generated one on its first boot (phase 2 §8)
+- [ ] Every endpoint an external system calls (callbacks, webhooks) still answers without a user token (phase 2 §5)
+- [ ] No disabled or untrusted foreign keys or disabled triggers on restored databases (phase 4 §6d)
+- [ ] Who holds the `Admin` role reviewed on each deployed environment (phase 2 §10)
+- [ ] Docker images build on `10.0` (phase 2 §11)
+- [ ] First sign-in on a fresh browser profile loads the app without a refresh (phase 3 §5)
 - [ ] Every page and detail tab compared against the pre-upgrade site, same record ids (phase 5 §6)
 - [ ] Any migration workaround is written down and owned by a ticket
 

@@ -142,7 +142,28 @@ Every designer component's `settings.ts` must be migrated to the 0.46 settings-p
 
 Full template: the `create-custom-component` skill (*settings.ts Template (Tabbed)*).
 
-## §5. Windows gotchas
+## §5. Runtime behaviour changes
+
+These compile cleanly and fail only in the browser.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Blank app after the first sign-in on a new browser (empty header, forms "not found" until a refresh) | `setRequestHeaders({...})` now **rebuilds** the request headers from `buildHttpHeaders` plus the given headers, dropping the bearer token the login just set | after storing the value `buildHttpHeaders` reads, call `auth.refreshAuthHeaders()` instead |
+| A value written through `contexts.webStorage.local.x` reads back with quotes (`"<guid>"`), so headers or ids built from it do not parse | 0.46 stores webStorage values JSON-encoded; code writing `localStorage` directly stores them raw | read through one helper that tries `JSON.parse` and keeps the raw value when it is not JSON |
+| Kanban drag and drop throws; cards cannot move between columns | the 0.46 kanban hands `react-sortablejs` frozen rows | webpack alias `'react-sortablejs$'` to a local shim that copies the rows before passing them on |
+| Page `params` / `searchParams` undefined | Next 16 passes them as Promises | type them `Promise<...>` and unwrap with `use()` (client) or `await` (server) |
+| `Expected 1 arguments` on `useRef<T>()` | React 19 requires the initial value | `useRef<T>(undefined)` |
+
+```js
+// next.config.js - only applies with --webpack (§2)
+webpack: (config) => {
+  config.resolve.alias = { ...config.resolve.alias,
+    'react-sortablejs$': path.resolve(__dirname, 'src/shims/react-sortablejs.tsx') };
+  return config;
+},
+```
+
+## §6. Windows gotchas
 
 - Ports **21021** and **44362** may sit in Windows' excluded port range — `netsh int ipv4 show excludedportrange protocol=tcp`. Nothing can bind them; they show as held by PID 4 (System). Use another port rather than hunting a phantom process.
 - `dotnet run` leaves `*.Web.Host.exe` alive after its wrapper exits, holding both `bin/` (MSB3021) and the port. Kill strays before rebuilding.

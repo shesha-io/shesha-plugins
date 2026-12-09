@@ -146,6 +146,37 @@ Two prerequisites make the exposed copy actually replace the original:
   blocks on the uncommitted rows until it times out. The import then finds the item by module + name
   and only updates its markup, label and description, so the override survives.
 
+### Header and login forms
+
+`Shesha/header` and `Shesha/login` are the forms apps customise most, and both are re-imported on
+every boot. What breaks:
+
+- **The header's profile dropdown comes back with only Logout.** The 0.46 framework header has no
+  dropdown items, so app items (account or tenant switchers, links, current-user subtext) vanish
+  along with the logo and any notification bell the app added. Ship the app's header as its own
+  form carrying them, in a header-only package named after every earlier package so it imports last.
+- **Name the app's forms in the frontend as well.** The default `Shesha/header` / `Shesha/login`
+  resolve to the app's copies only while the exposure and root module above hold. A database where
+  they do not (restored from another environment, or seeded before the exposure code) silently serves
+  the framework forms. Pass the app's form explicitly on every layout and on the login page:
+
+  ```tsx
+  <MainLayout noPadding headerFormId={{ module: '<App.Module>', name: 'header' }}>{page}</MainLayout>
+  <ConfigurableForm mode="edit" formId={{ module: '<App.Module>', name: 'login' }} />
+  ```
+
+  Keep the ids in one constants file; every route group with its own layout needs it.
+- **Dynamic dropdown items load nothing and the group hides itself.** Items from 0.43/0.44 name their
+  entity with `entityTypeShortAlias`; the 0.46 entity dynamic-item provider reads only
+  `settings.entityType` as `{ name, module }`. An empty group is hidden, so there is no error to see.
+  Rewrite each item's entity as `{ name: '<ClassName>', module: '<Module>' }`.
+- **The copied login form is blank for anonymous users.** Its settings read calls
+  `Settings/GetConfigurations` (401 when signed out); use the anonymous `Settings/GetValue`
+  (`shesha-form-edit` hazard H62).
+
+Check signed out (login) and signed in (header, every dropdown group populated) on a fresh restore of
+a pre-upgrade database, not only on the developer's own database.
+
 ---
 
 ## §5. Shipping the fix

@@ -150,6 +150,9 @@ find bin -name '*.dll' -exec sh -c 'grep -qa "IEntityConfigurationStore" "$1" &&
 
 **NuGetAudit** on net10.0 audits transitive packages by default — expect ~470 warnings from ~16 distinct advisories. `NuGetAuditMode=direct` reduces it to what you control (~20).
 
+`NU1510` on net10.0 flags packages the shared framework now provides (`Microsoft.Extensions.Logging`, `Microsoft.Extensions.Options.ConfigurationExtensions`,
+`Microsoft.AspNetCore.Server.IISIntegration` and similar). Remove the references rather than suppress.
+
 `AutoMapper 14.0.0` (high severity, GHSA-rvv3-g6hj-g44x) is **not fixable downstream**: `Abp.AutoMapper` pins it, `AutoMapper.Collection 11.0.0` constrains to `[14.0.0, 15.0.0)`, `14.0.0` is the only 14.x, and the fix is `15.1.1`. Escalate upstream; do not force it.
 
 ---
